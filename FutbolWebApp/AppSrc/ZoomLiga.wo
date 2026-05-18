@@ -9,6 +9,7 @@ Use cWebMenuItem.pkg
 Use cWebForm.pkg
 
 Use cligaDataDictionary.dd
+// WebRegisterPath ntNavigateForward oSelectEquipo
 
 Object oZoomLiga is a cWebView
     Set piColumnCount to 12
@@ -18,9 +19,27 @@ Object oZoomLiga is a cWebView
     Set pbShowCaption to False
     Set Verify_Save_Msg to 0
     Set piMaxWidth to 1024
+    WebRegisterPath ntNavigateForward oSelectEquipo
 
     Object oliga_DD is a cligaDataDictionary
     End_Object 
+    
+    Object oEquipo_DD is a cEquipoDataDictionary
+    Set DDO_Server to oLiga_DD
+
+    // Evento que se dispara cuando se necesita aplicar la restricción
+    Procedure OnConstrain
+        Integer iLigaID
+
+        // Previene errores si oLiga_DD aún no tiene un registro actual
+        If (HasRecord(oLiga_DD)) Begin
+            // Obtiene el ID de la liga actual de forma segura
+            Get Field_Current_Value of oLiga_DD Field Liga.ID to iLigaID
+            // Aplica la restricción
+            Constrain Equipo.LigaID eq iLigaID
+        End
+    End_Procedure
+End_Object
 
     Set Main_DD To oliga_DD
     Set Server  To oliga_DD
@@ -53,6 +72,18 @@ Object oZoomLiga is a cWebView
             Set peLabelPosition to lpTop
             Set psLabel to "Equipos"
         End_Object 
+        
+        Object oEquiposList is a cWebList
+    Set Server to oEquipo_DD   // La lista se alimenta de este DDO
+    Set pbFillHeight to True
+    Set pbShowHeader to True
+
+    // Esta columna mostrará el nombre del equipo
+    Object oNombreEquipo is a cWebColumn
+        Set psCaption to "Nombre del Equipo"
+        Entry_Item Equipo.Nombre
+    End_Object
+End_Object
 
         Object oligaEquiposMax is a cWebForm
             Entry_Item liga.EquiposMax
@@ -61,6 +92,7 @@ Object oZoomLiga is a cWebView
             Set peLabelPosition to lpTop
             Set psLabel to "EquiposMax"
         End_Object 
+        
     End_Object 
 
     Object oActionGroup is a cWebMenuGroup
@@ -105,6 +137,21 @@ Object oZoomLiga is a cWebView
             End_Procedure
 
         End_Object 
+        
+        Object oViewTeamsButton is a cWebMenuItem
+    Set psCaption to "Ver Equipos de esta Liga"
+    Procedure OnClick
+    tWebNavigateData NavigateData
+    RowID rwLigaID
+    Get CurrentRowId of oLiga_DD to rwLigaID
+    Send ShowInfoBox ("RowID: " + String(rwLigaID))
+    Get GetNavigateData to NavigateData
+    Move rwLigaID to NavigateData.sRowId
+    Move nfFromParent to NavigateData.eNavigateType
+    Send NavigateForward of (oSelectEquipo(Self)) Self NavigateData
+End_Procedure
+End_Object
+        
     End_Object 
 
     Procedure SetActionButtons
@@ -116,11 +163,11 @@ Object oZoomLiga is a cWebView
         Get GetNavigateData to NavigateData
         Get HasRecord of hoDD to bHasRecord
 
-        // let's hide all buttons and then Show the ones we want
         WebSet pbRender of oEditBtn to False
         WebSet pbRender of oSaveBtn to False
         WebSet pbRender of oCancelChangesBtn to False
         WebSet pbRender of oDeleteBtn to False
+        WebSet pbRender of oViewTeamsButton to True
 
         If (NavigateData.bReadOnly) Begin
             WebSet pbRender of oEditBtn to True
